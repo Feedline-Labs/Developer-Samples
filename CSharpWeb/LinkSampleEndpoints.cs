@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace FeedlineLinkWeb;
 
 /// <summary>
@@ -31,7 +29,7 @@ public static class LinkSampleEndpoints
         // trailing slash. Routing treats "/link-sample" and "/link-sample/" alike, so one route does both:
         // without the slash it redirects (relatively, so it also works behind the host's rewrite).
         app.MapGet(prefix + "/", (HttpContext http) => http.Request.Path.Value!.EndsWith('/')
-            ? Results.Stream(Page(), "text/html")
+            ? Results.File(Page(prefix), "text/html")
             : Results.Redirect(prefix.TrimStart('/') + "/")).ExcludeFromDescription();
 
         var api = app.MapGroup(prefix + "/api").ExcludeFromDescription();
@@ -47,7 +45,7 @@ public static class LinkSampleEndpoints
             if (visitor.UserName is null && await link.Me(visitor.ApiKey) is { } userName)
                 store.Named(visitor, userName);
 
-            if (visitor.UserName is null && !visitor.JustLinked)
+            if (visitor.UserName is null)
             {
                 store.Forget(visitor); // disconnected on Feedline Labs, or revoked
                 return Results.Ok(new { linked = false, disconnected = true, cities });
@@ -98,13 +96,13 @@ public static class LinkSampleEndpoints
         // A new city: its repeaters and which are on the air, both at once.
         api.MapGet("/city/{city:int}", (int city, HttpContext http, FeedlineSettings settings, UserKeyStore store, FeedlineLink link) =>
             city < settings.Cities.Count
-                ? WithUserKey(store, store.For(http), key => link.NewCity(key, settings.Cities[city]), new CityNow([], []))
+                ? WithUserKey(store, store.For(http), key => link.NewCity(key, settings.Cities[city]))
                 : Task.FromResult(Results.NotFound()));
 
         // Then every 20 seconds, only the ids of the ones on the air.
         api.MapGet("/on-the-air/{city:int}", (int city, HttpContext http, FeedlineSettings settings, UserKeyStore store, FeedlineLink link) =>
             city < settings.Cities.Count
-                ? WithUserKey(store, store.For(http), key => link.ActiveIds(key, settings.Cities[city]), new List<int>())
+                ? WithUserKey(store, store.For(http), key => link.ActiveIds(key, settings.Cities[city]))
                 : Task.FromResult(Results.NotFound()));
 
         // Forget the key here. To end it on Feedline Labs too, the user disconnects under Connected apps.
@@ -116,11 +114,9 @@ public static class LinkSampleEndpoints
     }
 
     /// <summary>
-    /// A call made with the visitor's own key. A 401 means they disconnected this app on Feedline
-    /// Labs, except in the first seconds after linking, while their new key is still on its way:
-    /// then the answer is empty.
+    /// A call made with the visitor's own key. A 401 means they disconnected this app on Feedline Labs.
     /// </summary>
-    private static async Task<IResult> WithUserKey<T>(UserKeyStore store, Visitor visitor, Func<string, Task<T?>> call, T empty) where T : class
+    private static async Task<IResult> WithUserKey<T>(UserKeyStore store, Visitor visitor, Func<string, Task<T?>> call) where T : class
     {
         if (visitor.ApiKey is null)
             return Results.Ok(new { linked = false });
@@ -128,14 +124,14 @@ public static class LinkSampleEndpoints
         if (await call(visitor.ApiKey) is { } data)
             return Results.Ok(new { linked = true, data });
 
-        if (visitor.JustLinked)
-            return Results.Ok(new { linked = true, data = empty });
-
         store.Forget(visitor);
         return Results.Ok(new { linked = false, disconnected = true });
     }
 
-    /// <summary>wwwroot/index.html, built into the app so the developer site needs no copy of it.</summary>
-    private static Stream Page() =>
-        Assembly.GetExecutingAssembly().GetManifestResourceStream("LinkSample.index.html")!;
+    /// <summary>
+    /// The page, a plain file next to the app: wwwroot/index.html here, wwwroot/link-sample/index.html
+    /// on the developer site. Read on each visit, so changing it needs no restart.
+    /// </summary>
+    private static string Page(string prefix) =>
+        Path.Combine(AppContext.BaseDirectory, "wwwroot", prefix.Trim('/'), "index.html");
 }

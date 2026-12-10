@@ -65,8 +65,7 @@ class FeedlineLink:
 
     def _get(self, path, api_key):
         """A call with the user's key. 401 = the user disconnected this app on Feedline Labs (or
-        the developer revoked them): forget the key and offer to link again. A key that was just
-        issued can also get 401 for up to 15 seconds."""
+        the developer revoked them): forget the key and offer to link again."""
         res = self.http.get(self.api + path, headers={"X-Api-Key": api_key}, timeout=TIMEOUT)
         if res.status_code == 401:
             return None

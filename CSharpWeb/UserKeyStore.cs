@@ -14,10 +14,6 @@ public sealed class Visitor
     public LinkMode Mode { get; set; }
     public string? ApiKey { get; set; }
     public string? UserName { get; set; }
-    public DateTime LinkedUtc { get; set; }
-
-    /// <summary>A brand-new key can get 401 for up to 15 seconds while Feedline's cache catches up.</summary>
-    public bool JustLinked => DateTime.UtcNow - LinkedUtc < TimeSpan.FromSeconds(20);
 }
 
 /// <summary>
@@ -70,7 +66,6 @@ public sealed class UserKeyStore
         visitor.PendingDeviceCode = null;
         visitor.ApiKey = apiKey;
         visitor.UserName = null;
-        visitor.LinkedUtc = DateTime.UtcNow;
         Save();
     }
 

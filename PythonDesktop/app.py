@@ -20,7 +20,6 @@ from feedline_link import FeedlineLink, forget_key, load_key, save_key
 SETTINGS = json.loads((Path(__file__).parent / "settings.json").read_text())
 CITIES = SETTINGS["cities"]
 LIVE_EVERY = 20       # seconds: live data, every 20 seconds at most
-NEW_KEY_GRACE = 20    # seconds a brand-new key may still get 401
 APP_NAME = "Joe's Shack"  # a pretend app, standing in for yours
 
 # The look: the same colours as the website sample.
@@ -72,7 +71,6 @@ class App(tk.Tk):
         style.configure("TCombobox", padding=4)
 
         self.timers = []
-        self.linked_at = 0.0
         self.user_name = None
         self.repeater_list = []
         self.brand()
@@ -124,7 +122,7 @@ class App(tk.Tk):
         self.api_key = self.mode = self.user_name = None
 
     def disconnected(self):
-        """A 401 on a key that isn't brand new: the user disconnected this app on Feedline Labs."""
+        """A 401: the user disconnected this app on Feedline Labs."""
         self.forget()
         self.show_start("Your Feedline account was disconnected from this app. Link it again any time")
 
@@ -190,7 +188,6 @@ class App(tk.Tk):
             if api_key:
                 save_key(api_key, mode)  # into the system's secure store: next start needs no code
                 self.api_key, self.mode, self.user_name = api_key, mode, None
-                self.linked_at = time.time()
                 self.show_linked()
             elif error == "authorization_pending":
                 self.status["text"] = f"Waiting for you to approve… the code works for {minutes} more min"
@@ -261,9 +258,6 @@ class App(tk.Tk):
         self.timers = []
         city = link.new_city(self.api_key, CITIES[self.city.current()])
         if city is None:
-            if time.time() - self.linked_at < NEW_KEY_GRACE:
-                self.later(5000, self.load_city)  # a brand-new key, not ready yet
-                return
             self.disconnected()
             return
         self.repeater_list, active_ids = city

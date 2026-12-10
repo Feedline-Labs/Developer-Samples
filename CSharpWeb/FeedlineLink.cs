@@ -91,7 +91,6 @@ public sealed class FeedlineLink(HttpClient http, FeedlineSettings settings)
     /// <summary>
     /// A call with a user's key. 401 = the user disconnected the app on Feedline Labs (or the
     /// developer revoked them), so the app should forget the key and offer to link again.
-    /// A key that was just issued can also get 401 for up to 15 seconds.
     /// </summary>
     private async Task<T?> Get<T>(string path, string apiKey) where T : class
     {

@@ -141,7 +141,6 @@ async function refresh(message) {
     $('linked-app').textContent = `with Joe's Shack (${state.mode})`;
     show('linked');
     loadCity();
-    if (!state.userName) setTimeout(() => refresh(), 5000); // a brand-new key can take up to 15 seconds
   } else {
     $('start-message').textContent = state.disconnected
       ? 'Your Feedline account was disconnected from this app. Link it again any time'
@@ -201,7 +200,6 @@ async function call(url) {
 // A new city: one wait for both the list and the ids of the repeaters on the air.
 async function loadCity() {
   stopTimers();
-  $('repeaters').innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
   const picked = $('city').value;
   const city = await call('api/city/' + picked);
   if (!city || picked !== $('city').value) return; // the visitor switched city meanwhile

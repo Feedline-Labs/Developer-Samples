@@ -9,9 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The page is built into the app (served by LinkSampleEndpoints), not served as a loose file. -->
-    <Content Remove="wwwroot\index.html" />
-    <EmbeddedResource Include="wwwroot\index.html" LogicalName="LinkSample.index.html" />
+    <!-- The page, next to the app when it runs (served by LinkSampleEndpoints) -->
+    <Content Update="wwwroot\index.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="linksample.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
