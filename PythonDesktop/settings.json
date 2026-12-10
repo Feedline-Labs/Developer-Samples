@@ -1,0 +1,15 @@
+{
+  "apiBase": "https://developer.feedlinelabs.com/",
+  "automaticPublicId": "app_tge43unum4",
+  "manualPublicId": "app_uf9dxmz5hw",
+  "cities": [
+    { "name": "Navarre, FL", "latitude": 30.40, "longitude": -86.86 },
+    { "name": "Buffalo, NY", "latitude": 42.89, "longitude": -78.88 },
+    { "name": "Chicago, IL", "latitude": 41.88, "longitude": -87.63 },
+    { "name": "Huntsville, AL", "latitude": 34.73, "longitude": -86.59 },
+    { "name": "Jacksonville, FL", "latitude": 30.33, "longitude": -81.66 },
+    { "name": "Phoenix, AZ", "latitude": 33.45, "longitude": -112.07 },
+    { "name": "London, UK", "latitude": 51.51, "longitude": -0.13 },
+    { "name": "Pretoria, South Africa", "latitude": -25.75, "longitude": 28.19 }
+  ]
+}

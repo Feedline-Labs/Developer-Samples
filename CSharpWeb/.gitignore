@@ -1,0 +1,4 @@
+bin/
+obj/
+# Saved user keys: never commit these
+App_Data/

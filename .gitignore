@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+.vs/
+
+# Saved user keys (the website sample's App_Data): never commit these
+App_Data/
+
+# Python
+__pycache__/
+*.pyc
+.env

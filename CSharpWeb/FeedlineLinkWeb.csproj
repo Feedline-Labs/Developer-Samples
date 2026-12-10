@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Feedline Labs sample: link a user's account from a website (C#, ASP.NET minimal API).
+       The Feedline Labs developer site builds these same files in, at /link-sample. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The page is built into the app (served by LinkSampleEndpoints), not served as a loose file. -->
+    <Content Remove="wwwroot\index.html" />
+    <EmbeddedResource Include="wwwroot\index.html" LogicalName="LinkSample.index.html" />
+    <Content Update="linksample.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

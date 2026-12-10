@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedline Labs link sample</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b2533; background: #f4f6f9; }
+  main { max-width: 980px; margin: 40px auto; padding: 0 20px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { margin: 0 0 20px; color: #5a6677; }
+  .card { padding: 22px 24px; border: 1px solid #dde2ea; border-radius: 10px; background: #fff; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .choice { flex: 1; min-width: 220px; padding: 16px; border: 1px solid #dde2ea; border-radius: 8px; }
+  .choice h2 { margin: 0 0 4px; font-size: 16px; }
+  .choice p { margin: 0 0 12px; color: #5a6677; font-size: 13.5px; }
+  button { padding: 7px 14px; border: 1px solid #2366c9; border-radius: 6px; background: #2366c9; color: #fff; font: inherit; cursor: pointer; }
+  button.plain { border-color: #c5ccd7; background: #fff; color: #3b4656; }
+  select { padding: 5px 8px; border: 1px solid #c5ccd7; border-radius: 6px; font: inherit; }
+  .code { margin: 12px 0; font: 700 32px ui-monospace, Consolas, monospace; letter-spacing: .12em; color: #10233d; }
+  .status { margin-top: 12px; color: #5a6677; }
+  .error { color: #b3261e; }
+
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .top .fill { flex: 1; }
+  .linked { color: #0f7a52; font-weight: 600; font-size: 16px; }
+  .muted { color: #5a6677; font-size: 13.5px; }
+  .area { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; }
+  .area h2 { margin: 0; font-size: 18px; }
+  .legend { margin-left: auto; color: #5a6677; font-size: 13px; }
+  .legend b { color: #1b2533; font-weight: 600; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { padding: 8px; border-bottom: 1px solid #dde2ea; color: #5a6677; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; text-align: left; }
+  td { padding: 8px; border-bottom: 1px solid #eef1f5; }
+  td.m { font-family: ui-monospace, Consolas, monospace; }
+  tr.on { background: #f5f1ff; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #cfd5df; vertical-align: 1px; }
+  .dot.rf { background: #6d4fd6; box-shadow: 0 0 0 4px #6d4fd626; }
+  .st { font-size: 12.5px; font-weight: 600; }
+  .st.rf { color: #6d4fd6; } .st.net { color: #b26b00; } .st.online { color: #0f7a52; } .st.idle { color: #8a95a5; font-weight: 400; }
+  .calls { margin-top: 16px; padding: 12px 14px; border: 1px solid #dde2ea; border-radius: 8px; background: #f8fafc; font-size: 13px; color: #3b4656; }
+  .calls div { display: flex; gap: 10px; padding: 3px 0; flex-wrap: wrap; }
+  .calls b { min-width: 110px; }
+  .calls code { font: 12.5px ui-monospace, Consolas, monospace; color: #2366c9; }
+  .calls .when { margin-left: auto; color: #5a6677; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Feedline Labs link sample</h1>
+  <p class="sub">Link your Feedline Labs account, then watch the repeaters around a city go live, with your own key</p>
+
+  <!-- 1. Not linked: pick one of the sample's two apps -->
+  <section id="start" class="card" hidden>
+    <div class="row">
+      <div class="choice">
+        <h2>Automatic approval</h2>
+        <p>The app lets everyone in. You're linked as soon as you approve it on Feedline Labs</p>
+        <button data-mode="Automatic">Link my account</button>
+      </div>
+      <div class="choice">
+        <h2>Manual approval</h2>
+        <p>The developer approves each user. You wait until they do; this page finishes on its own</p>
+        <button data-mode="Manual">Link my account</button>
+      </div>
+    </div>
+    <p id="start-message" class="status"></p>
+  </section>
+
+  <!-- 2. Linking: show the code and a button that opens the link page with it filled in -->
+  <section id="linking" class="card" hidden>
+    <h2 style="margin:0;font-size:17px">Link your Feedline account</h2>
+    <p style="margin:12px 0 0">Approve this app on Feedline Labs. The code is filled in for you</p>
+    <div id="user-code" class="code"></div>
+    <button id="approve">Approve on Feedline Labs</button>
+    <button class="plain" id="cancel">Cancel</button>
+    <p class="status" style="font-size:13.5px">On another device? Go to <span id="address"></span> and enter the code</p>
+    <p id="link-status" class="status"></p>
+  </section>
+
+  <!-- 3. Linked: the repeaters around a city, loaded once, with live status every 20 seconds -->
+  <section id="linked" class="card" hidden>
+    <div class="top">
+      <span id="linked-as" class="linked"></span>
+      <span id="linked-app" class="muted"></span>
+      <span class="fill"></span>
+      <button class="plain" id="unlink">Unlink</button>
+    </div>
+    <div class="area">
+      <h2>Repeaters near</h2>
+      <select id="city" aria-label="City"></select>
+      <span class="muted">within 25 miles</span>
+      <span class="legend"><span class="dot rf"></span>&nbsp; On the air now, heard by AirPulse &middot; <b id="next">updating…</b></span>
+    </div>
+    <table>
+      <thead><tr><th></th><th>Callsign</th><th>Output</th><th>Offset</th><th>Tone</th><th>Miles</th><th>City</th><th>Status</th></tr></thead>
+      <tbody id="repeaters"></tbody>
+    </table>
+    <div class="calls">
+      <div><b>Repeater list</b><code id="call-list"></code><span class="when">loaded once per city</span></div>
+      <div><b>Live status</b><code id="call-live"></code><span class="when">every 20 s</span></div>
+      <div><b>Who you are</b><code>GET /v1/me</code><span class="when">once, after linking</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// The browser only talks to this sample's own server (the api/... calls in LinkSampleEndpoints.cs).
+const $ = (id) => document.getElementById(id);
+const post = (url) => fetch(url, { method: 'POST' });
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const LIVE_EVERY = 20;
+let pollTimer, liveTimer, tickTimer, expiresAt, repeaters = [];
+
+function show(id) {
+  for (const s of ['start', 'linking', 'linked']) $(s).hidden = s !== id;
+}
+
+function stopTimers() {
+  clearTimeout(pollTimer);
+  clearTimeout(liveTimer);
+  clearInterval(tickTimer);
+}
+
+async function refresh(message) {
+  stopTimers();
+  const state = await (await fetch('api/state')).json();
+  if (!$('city').options.length)
+    $('city').innerHTML = state.cities.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('');
+
+  if (state.linked) {
+    $('linked-as').textContent = state.userName ? `✓ Linked as ${state.userName}` : '✓ Linked';
+    $('linked-app').textContent = `with the ${state.mode.toLowerCase()} approval app`;
+    show('linked');
+    loadCity();
+    if (!state.userName) setTimeout(() => refresh(), 5000); // a brand-new key can take up to 15 seconds
+  } else {
+    $('start-message').textContent = state.disconnected
+      ? 'Your Feedline account was disconnected from this app. Link it again any time'
+      : message || '';
+    show('start');
+  }
+}
+
+// ---- linking -------------------------------------------------------------------------
+
+async function startLink(mode) {
+  const res = await post('api/link/' + mode);
+  const body = await res.json();
+  if (!res.ok) {
+    $('start-message').innerHTML = `<span class="error">${esc(body.detail)}</span>`;
+    return;
+  }
+  $('address').textContent = body.verificationUri.replace('https://', '');
+  $('user-code').textContent = body.userCode;
+  $('approve').onclick = () => window.open(body.verificationUriComplete, '_blank', 'noopener');
+  expiresAt = Date.now() + body.expiresIn * 1000;
+  $('link-status').textContent = 'Waiting for you to approve…';
+  show('linking');
+  poll(body.interval);
+}
+
+// Every answer the poll can give, and what to do with it.
+function poll(interval) {
+  pollTimer = setTimeout(async () => {
+    const { state } = await (await post('api/link/poll')).json();
+    const left = Math.max(0, Math.round((expiresAt - Date.now()) / 60000));
+    switch (state) {
+      case 'linked': return refresh();
+      case 'authorization_pending':
+        $('link-status').textContent = `Waiting for you to approve… (the code works for ${left} more min)`;
+        return poll(interval);
+      case 'waiting_for_approval':
+        $('link-status').textContent = 'You approved. Now the developer has to approve you. Once they do, this finishes on its own';
+        return poll(interval);
+      case 'slow_down': return poll(interval + 5);
+      case 'access_denied': return refresh('Not linked: you denied it, or your access to this app was ended');
+      case 'expired_token': return refresh('The code expired. If you were waiting for the developer, link again once they approve you');
+      default: return refresh('Something went wrong. Start again');
+    }
+  }, interval * 1000);
+}
+
+// ---- linked: the list once, the live status every 20 seconds ----------------------------
+
+// Each answer is { linked, data }; not linked any more means the user disconnected the app.
+async function call(url) {
+  const body = await (await fetch(url)).json();
+  if (!body.linked) { refresh(); return null; }
+  return body.data;
+}
+
+async function loadCity() {
+  stopTimers();
+  const city = $('city').value;
+  $('repeaters').innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
+  repeaters = await call('api/repeaters/' + city);
+  if (!repeaters) return;
+  const name = $('city').selectedOptions[0].textContent;
+  $('call-list').textContent = `GET /v1/radio/full/repeaters-verbose/{lat}/{lon} · ${name}`;
+  $('call-live').textContent = `GET /v1/radio/full/active-repeaters/{lat}/{lon} · ${name}`;
+  live();
+}
+
+async function live() {
+  const active = await call('api/on-the-air/' + $('city').value);
+  if (!active) return;
+  const byId = new Map(active.map((a) => [a.id, a]));
+  render(byId);
+
+  let next = LIVE_EVERY;
+  $('next').textContent = `next update in ${next} s`;
+  tickTimer = setInterval(() => { $('next').textContent = `next update in ${--next} s`; }, 1000);
+  liveTimer = setTimeout(() => { clearInterval(tickTimer); live(); }, LIVE_EVERY * 1000);
+}
+
+function render(byId) {
+  if (!repeaters.length) {
+    $('repeaters').innerHTML = '<tr><td colspan="8" class="muted">No repeaters within 25 miles</td></tr>';
+    return;
+  }
+  // On the air first, then by distance.
+  const rows = [...repeaters].sort((a, b) => (byId.get(b.id)?.hasActiveRF ?? false) - (byId.get(a.id)?.hasActiveRF ?? false) || a.distanceMiles - b.distanceMiles);
+  $('repeaters').innerHTML = rows.map((r) => {
+    const a = byId.get(r.id);
+    const status = a
+      ? [a.hasActiveRF && '<span class="st rf">On the air</span>', a.hasActiveNet && '<span class="st net">Net</span>', a.hasOnlineUsers && '<span class="st online">People online</span>'].filter(Boolean).join(' · ')
+      : `<span class="st idle">${heard(r.lastActiveUtc)}</span>`;
+    return `<tr class="${a?.hasActiveRF ? 'on' : ''}"><td><span class="dot ${a?.hasActiveRF ? 'rf' : ''}"></span></td>` +
+      `<td class="m"><b>${esc(r.callsign)}</b></td><td class="m">${r.outputFrequency?.toFixed(3) ?? ''}</td>` +
+      `<td class="m">${r.offset == null ? '' : esc(r.offsetSign) + r.offset}</td><td class="m">${tone(r)}</td>` +
+      `<td class="m">${r.distanceMiles.toFixed(1)}</td><td>${esc(r.nearestCity)}</td><td>${status}</td></tr>`;
+  }).join('');
+}
+
+const tone = (r) => r.ctcssTx != null ? r.ctcssTx.toFixed(1) : r.dtcsTx != null ? 'DCS ' + String(r.dtcsTx).padStart(3, '0') : '';
+
+// "Heard 12 min ago". The API's times are UTC.
+function heard(utc) {
+  if (!utc) return 'Not heard yet';
+  const min = (Date.now() - Date.parse(utc.endsWith('Z') ? utc : utc + 'Z')) / 60000;
+  if (min < 60) return `Heard ${Math.max(1, Math.round(min))} min ago`;
+  if (min < 1440) return `Heard ${Math.round(min / 60)} h ago`;
+  return min < 2880 ? 'Heard yesterday' : `Heard ${Math.round(min / 1440)} days ago`;
+}
+
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => startLink(b.dataset.mode)));
+$('cancel').addEventListener('click', () => refresh());
+$('city').addEventListener('change', loadCity);
+$('unlink').addEventListener('click', async () => { await post('api/unlink'); refresh('Unlinked here. To end it on Feedline Labs too, disconnect the app under Connected apps'); });
+refresh();
+</script>
+</body>
+</html>
