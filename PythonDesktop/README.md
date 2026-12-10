@@ -5,6 +5,8 @@ Labs account once, remembers it, and shows the repeaters around a city with thei
 called with **your own key**.
 It runs the whole flow against the live Feedline Labs Developer API.
 
+The sample is **Joe's Shack**, a pretend app standing in for yours. Rename it, restyle it, and keep the parts that link.
+
 ## Run it
 
 Install Python 3.8 or newer, then in this folder:
@@ -14,8 +16,8 @@ pip install -r requirements.txt
 python app.py
 ```
 
-It comes set up with Feedline Labs' own two sample apps, so it works straight away. With the
-manual one, you wait until Feedline Labs approves you.
+It comes set up with two apps on Feedline Labs, **Joe's Shack (Automatic)** and **Joe's Shack
+(Manual)**, so it works straight away. With the manual one, you wait until Feedline Labs approves you.
 
 Optional: change the `cities` list in `settings.json`. You pick from it in the app, and the first
 one shows first.
@@ -38,10 +40,12 @@ To see the developer side too (approving users, their usage), point the sample a
 2. It shows the code, the address and a QR code. On your phone or computer you enter the code
    at next.feedlinelabs.com/link, signed in, and approve.
 3. Meanwhile the app polls Feedline Labs (`POST /v1/link/token`). With the manual app you'll see
-   "the developer has to approve you" until you approve yourself in the Developer License dialog.
-4. Once approved, the app gets your key, once, and stores it. It asks who you are (`GET /v1/me`),
-   loads the repeaters around the city you pick (once per city) and updates their live status
-   every 20 seconds: on the air, nets, people online, or when each was last heard.
+   "Joe has to approve you" until you approve yourself in the Developer License dialog.
+4. Once approved, the app gets your key, once, and stores it. It asks who you are (`GET /v1/me`).
+   For the city you pick it makes two calls at the same time: the repeater list
+   (`/v1/radio/full/repeaters-verbose`) and the ids of the ones on the air
+   (`/v1/radio/active-repeater-ids`). Then every 20 seconds it asks for the ids only, never the
+   list again; the rest show when each was last heard.
 5. Next time you start it, it's already linked: no code. If you disconnected it on Feedline Labs
    (Connected apps), it shows the code again.
 

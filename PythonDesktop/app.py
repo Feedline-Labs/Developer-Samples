@@ -1,4 +1,5 @@
-"""Feedline Labs link sample: a small desktop app that links your Feedline Labs account once,
+"""Joe's Shack, a Feedline Labs link sample. Joe's Shack is made up: it stands in for your own app.
+A small desktop app that links your Feedline Labs account once,
 remembers it, and shows the repeaters around a city with their live status, with your own key.
 
 Run it: pip install -r requirements.txt, then python app.py
@@ -20,6 +21,7 @@ SETTINGS = json.loads((Path(__file__).parent / "settings.json").read_text())
 CITIES = SETTINGS["cities"]
 LIVE_EVERY = 20       # seconds: live data, every 20 seconds at most
 NEW_KEY_GRACE = 20    # seconds a brand-new key may still get 401
+APP_NAME = "Joe's Shack"  # a pretend app, standing in for yours
 
 # The look: the same colours as the website sample.
 BG, CARD, BORDER = "#f4f6f9", "#ffffff", "#dde2ea"
@@ -59,8 +61,8 @@ def web_link(parent, text, url):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Feedline Link Sample")
-        self.geometry("920x620")
+        self.title(APP_NAME)
+        self.geometry("920x700")
         self.configure(bg=BG)
         style = ttk.Style(self)
         style.theme_use("clam")
@@ -73,7 +75,8 @@ class App(tk.Tk):
         self.linked_at = 0.0
         self.user_name = None
         self.repeater_list = []
-        self.screen = tk.Frame(self, bg=BG, padx=28, pady=22)
+        self.brand()
+        self.screen = tk.Frame(self, bg=BG, padx=28, pady=12)
         self.screen.pack(fill="both", expand=True)
 
         # Linked before? Then no code: carry on with the saved key, unless it was disconnected.
@@ -100,6 +103,18 @@ class App(tk.Tk):
         for child in self.screen.winfo_children():
             child.destroy()
 
+    def brand(self):
+        """Joe's Shack across the top, and a line saying it stands in for your app."""
+        top = tk.Frame(self, bg=BG, padx=28)
+        top.pack(fill="x", pady=(22, 0))
+        tk.Label(top, text="J", width=2, font=("Georgia", 16, "bold"), fg="#ffffff", bg="#b8452a").pack(side="left")
+        label(top, APP_NAME, font=("Georgia", 18, "bold")).pack(side="left", padx=(10, 0))
+        label(top, "   Radios, antennas and coax", color=MUTED).pack(side="left")
+        note = tk.Frame(self, bg="#eaf1fb", padx=12, pady=8)
+        note.pack(fill="x", padx=28, pady=(12, 0))
+        label(note, f"{APP_NAME} is a pretend app, standing in for yours.", bold=True, color=BLUE).pack(side="left")
+        label(note, " It links to Feedline Labs the same way your app will").pack(side="left")
+
     def heading(self, title, subtitle):
         label(self.screen, title, size=16, bold=True).pack(anchor="w")
         label(self.screen, subtitle, color=MUTED).pack(anchor="w", pady=(2, 16))
@@ -119,8 +134,8 @@ class App(tk.Tk):
         self.clear()
         self.heading("Link your Feedline account", "This sample has two apps on Feedline Labs. Pick one")
         for mode, title, about in [
-            ("automatic", "Automatic approval", "Everyone is let in. You're linked as soon as you approve it"),
-            ("manual", "Manual approval", "The developer approves each user. You wait until they do; this finishes on its own"),
+            ("automatic", "Automatic approval", f"{APP_NAME} lets everyone in. You're linked as soon as you approve it"),
+            ("manual", "Manual approval", "Joe approves each user. You wait until he does; this finishes on its own"),
         ]:
             box = card(self.screen)
             box.pack(fill="x", pady=(0, 12))
@@ -181,14 +196,14 @@ class App(tk.Tk):
                 self.status["text"] = f"Waiting for you to approve… the code works for {minutes} more min"
                 self.poll(mode, device_code, interval, expires_at)
             elif error == "waiting_for_approval":
-                self.status["text"] = "You approved. Now the developer has to approve you. Once they do, this finishes on its own"
+                self.status["text"] = "You approved. Now Joe has to approve you. Once he does, this finishes on its own"
                 self.poll(mode, device_code, interval, expires_at)
             elif error == "slow_down":
                 self.poll(mode, device_code, interval + 5, expires_at)
             elif error == "access_denied":
                 self.show_start("Not linked: you denied it, or your access to this app was ended")
             elif error == "expired_token":
-                self.show_start("The code expired. If you were waiting for the developer, link again once they approve you")
+                self.show_start("The code expired. If you were waiting for Joe, link again once he approves you")
             else:
                 self.show_start("Something went wrong. Start again")
         self.later(interval * 1000, ask)
@@ -204,7 +219,7 @@ class App(tk.Tk):
         top.pack(fill="x")
         self.linked_as = label(top, "✓ Linked", size=12, bold=True, color=GREEN)
         self.linked_as.pack(side="left")
-        label(top, f"   with the {self.mode} approval app", color=MUTED).pack(side="left")
+        label(top, f"   with {APP_NAME} ({self.mode.capitalize()})", color=MUTED).pack(side="left")
         button(top, "Unlink", self.unlink, primary=False).pack(side="right")
 
         area = tk.Frame(box, bg=CARD)
@@ -230,7 +245,7 @@ class App(tk.Tk):
         calls = tk.Frame(box, bg=BG, padx=12, pady=8)
         calls.pack(fill="x", pady=(12, 0))
         for name, call, when in [("Repeater list", "GET /v1/radio/full/repeaters-verbose/{lat}/{lon}", "loaded once per city"),
-                                 ("Live status", "GET /v1/radio/full/active-repeaters/{lat}/{lon}", "every 20 s"),
+                                 ("On the air", "GET /v1/radio/active-repeater-ids/{lat}/{lon}", "with the list, then every 20 s"),
                                  ("Who you are", "GET /v1/me", "once, after linking")]:
             row = tk.Frame(calls, bg=BG)
             row.pack(fill="x")
@@ -240,29 +255,31 @@ class App(tk.Tk):
         self.load_city()
 
     def load_city(self):
+        """A new city: one wait for both the list and the ids of the repeaters on the air."""
         for t in self.timers:
             self.after_cancel(t)
         self.timers = []
-        city = CITIES[self.city.current()]
-        repeaters = link.repeaters(self.api_key, city)
-        if repeaters is None:
+        city = link.new_city(self.api_key, CITIES[self.city.current()])
+        if city is None:
             if time.time() - self.linked_at < NEW_KEY_GRACE:
                 self.later(5000, self.load_city)  # a brand-new key, not ready yet
                 return
             self.disconnected()
             return
-        self.repeater_list = repeaters
+        self.repeater_list, active_ids = city
         if not self.user_name:
             self.user_name = link.me(self.api_key)
         self.linked_as["text"] = f"✓ Linked as {self.user_name}" if self.user_name else "✓ Linked"
-        self.live()
+        self.render(set(active_ids))
+        self.countdown(LIVE_EVERY)
 
     def live(self):
-        active = link.on_the_air(self.api_key, CITIES[self.city.current()])
-        if active is None:
+        """Every 20 seconds: only the ids, never the list again."""
+        active_ids = link.active_ids(self.api_key, CITIES[self.city.current()])
+        if active_ids is None:
             self.disconnected()
             return
-        self.render({a["id"]: a for a in active})
+        self.render(set(active_ids))
         self.countdown(LIVE_EVERY)
 
     def countdown(self, seconds):
@@ -272,19 +289,17 @@ class App(tk.Tk):
         self.next_update["text"] = f"next update in {seconds} s"
         self.later(1000, lambda: self.countdown(seconds - 1))
 
-    def render(self, active_by_id):
+    def render(self, on_air):
         self.table.delete(*self.table.get_children())
         if not self.repeater_list:
             self.table.insert("", "end", values=("", "", "", "", "", "No repeaters within 25 miles", ""))
             return
         # On the air first, then by distance.
-        rows = sorted(self.repeater_list, key=lambda r: (not active_by_id.get(r["id"], {}).get("hasActiveRF"), r["distanceMiles"]))
+        rows = sorted(self.repeater_list, key=lambda r: (r["id"] not in on_air, r["distanceMiles"]))
         for r in rows:
-            a = active_by_id.get(r["id"])
-            status = (" · ".join(text for text, on in [("On the air", a["hasActiveRF"]), ("Net", a["hasActiveNet"]),
-                                                      ("People online", a["hasOnlineUsers"])] if on)
-                      if a else heard(r.get("lastActiveUtc")))
-            self.table.insert("", "end", tags=("on",) if a and a["hasActiveRF"] else (), values=(
+            on = r["id"] in on_air
+            status = "On the air" if on else heard(r.get("lastActiveUtc"))
+            self.table.insert("", "end", tags=("on",) if on else (), values=(
                 r["callsign"] or "", f"{r['outputFrequency']:.3f}" if r["outputFrequency"] else "",
                 f"{r['offsetSign'] or ''}{r['offset']}" if r["offset"] is not None else "", tone(r),
                 f"{r['distanceMiles']:.1f}", r["nearestCity"], status))

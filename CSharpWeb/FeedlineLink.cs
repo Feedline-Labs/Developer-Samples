@@ -35,8 +35,8 @@ public sealed record LinkPoll(string? ApiKey, string? Error);
 public sealed record NearbyRepeater(int Id, string? Callsign, decimal? OutputFrequency, decimal? Offset, string? OffsetSign,
     decimal? CtcssTx, int? DtcsTx, decimal DistanceMiles, string NearestCity, DateTime? LastActiveUtc);
 
-/// <summary>A repeater active right now, from the live status polled every 20 seconds.</summary>
-public sealed record ActiveRepeater(int Id, bool HasActiveRF, bool HasActiveNet, bool HasOnlineUsers, DateTime? LastActiveUtc);
+/// <summary>A city as it is now: its repeaters, and the ids of the ones on the air.</summary>
+public sealed record CityNow(List<NearbyRepeater> Repeaters, List<int> ActiveIds);
 
 /// <summary>
 /// The whole Feedline Labs link flow in one place: start, poll, who is it, and the calls made
@@ -71,10 +71,22 @@ public sealed class FeedlineLink(HttpClient http, FeedlineSettings settings)
         Get<List<NearbyRepeater>>(FormattableString.Invariant(
             $"v1/radio/full/repeaters-verbose/{city.Latitude}/{city.Longitude}?rangeMiles=25&count=50"), apiKey);
 
-    /// <summary>The repeaters active near the city right now. Live: poll every 20 seconds at most.</summary>
-    public Task<List<ActiveRepeater>?> OnTheAir(string apiKey, City city) =>
-        Get<List<ActiveRepeater>>(FormattableString.Invariant(
-            $"v1/radio/full/active-repeaters/{city.Latitude}/{city.Longitude}?rangeMiles=25&lookbackMinutes=5"), apiKey);
+    /// <summary>
+    /// Just the ids of the repeaters on the air near the city right now: a few numbers, not the
+    /// list again. Live: poll every 20 seconds at most.
+    /// </summary>
+    public Task<List<int>?> ActiveIds(string apiKey, City city) =>
+        Get<List<int>>(FormattableString.Invariant(
+            $"v1/radio/active-repeater-ids/{city.Latitude}/{city.Longitude}?rangeMiles=25&count=50&lookbackMinutes=5"), apiKey);
+
+    /// <summary>A new city: the list and the active ids at the same time, so it's one wait, not two.</summary>
+    public async Task<CityNow?> NewCity(string apiKey, City city)
+    {
+        var repeaters = Repeaters(apiKey, city);
+        var activeIds = ActiveIds(apiKey, city);
+        await Task.WhenAll(repeaters, activeIds);
+        return repeaters.Result is { } list && activeIds.Result is { } ids ? new CityNow(list, ids) : null;
+    }
 
     /// <summary>
     /// A call with a user's key. 401 = the user disconnected the app on Feedline Labs (or the

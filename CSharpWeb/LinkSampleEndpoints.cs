@@ -95,16 +95,16 @@ public static class LinkSampleEndpoints
             return Results.Ok(new { state = poll.Error });
         });
 
-        // The repeaters around a city: loaded once per city.
-        api.MapGet("/repeaters/{city:int}", (int city, HttpContext http, FeedlineSettings settings, UserKeyStore store, FeedlineLink link) =>
+        // A new city: its repeaters and which are on the air, both at once.
+        api.MapGet("/city/{city:int}", (int city, HttpContext http, FeedlineSettings settings, UserKeyStore store, FeedlineLink link) =>
             city < settings.Cities.Count
-                ? WithUserKey(store, store.For(http), key => link.Repeaters(key, settings.Cities[city]))
+                ? WithUserKey(store, store.For(http), key => link.NewCity(key, settings.Cities[city]), new CityNow([], []))
                 : Task.FromResult(Results.NotFound()));
 
-        // Which of them are active right now: every 20 seconds.
+        // Then every 20 seconds, only the ids of the ones on the air.
         api.MapGet("/on-the-air/{city:int}", (int city, HttpContext http, FeedlineSettings settings, UserKeyStore store, FeedlineLink link) =>
             city < settings.Cities.Count
-                ? WithUserKey(store, store.For(http), key => link.OnTheAir(key, settings.Cities[city]))
+                ? WithUserKey(store, store.For(http), key => link.ActiveIds(key, settings.Cities[city]), new List<int>())
                 : Task.FromResult(Results.NotFound()));
 
         // Forget the key here. To end it on Feedline Labs too, the user disconnects under Connected apps.
@@ -117,9 +117,10 @@ public static class LinkSampleEndpoints
 
     /// <summary>
     /// A call made with the visitor's own key. A 401 means they disconnected this app on Feedline
-    /// Labs, except in the first seconds after linking, while their new key is still on its way.
+    /// Labs, except in the first seconds after linking, while their new key is still on its way:
+    /// then the answer is empty.
     /// </summary>
-    private static async Task<IResult> WithUserKey<T>(UserKeyStore store, Visitor visitor, Func<string, Task<List<T>?>> call)
+    private static async Task<IResult> WithUserKey<T>(UserKeyStore store, Visitor visitor, Func<string, Task<T?>> call, T empty) where T : class
     {
         if (visitor.ApiKey is null)
             return Results.Ok(new { linked = false });
@@ -128,7 +129,7 @@ public static class LinkSampleEndpoints
             return Results.Ok(new { linked = true, data });
 
         if (visitor.JustLinked)
-            return Results.Ok(new { linked = true, data = new List<T>() });
+            return Results.Ok(new { linked = true, data = empty });
 
         store.Forget(visitor);
         return Results.Ok(new { linked = false, disconnected = true });

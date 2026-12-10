@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Feedline Labs link sample</title>
+<title>Joe's Shack: a Feedline Labs link sample</title>
 <style>
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b2533; background: #f4f6f9; }
   main { max-width: 980px; margin: 40px auto; padding: 0 20px; }
@@ -43,12 +43,19 @@
   .calls b { min-width: 110px; }
   .calls code { font: 12.5px ui-monospace, Consolas, monospace; color: #2366c9; }
   .calls .when { margin-left: auto; color: #5a6677; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .brand .mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #b8452a; color: #fff; font: 800 18px Georgia, serif; }
+  .brand h1 { margin: 0; font: 700 26px Georgia, serif; }
+  .pretend { margin: 0 0 18px; padding: 10px 14px; border-left: 3px solid #2366c9; background: #eaf1fb; font-size: 14px; }
+  .pretend b { color: #2366c9; }
   [hidden] { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Feedline Labs link sample</h1>
+  <!-- Joe's Shack is made up: it stands in for your own app -->
+  <div class="brand"><div class="mark">J</div><div><h1>Joe's Shack</h1><div class="muted">Radios, antennas and coax</div></div></div>
+  <p class="pretend"><b>Joe's Shack is a pretend app, standing in for yours.</b> It links to Feedline Labs the same way your app will</p>
   <p class="sub">Link your Feedline Labs account, then watch the repeaters around a city go live, with your own key</p>
 
   <!-- 1. Not linked: pick one of the sample's two apps -->
@@ -56,12 +63,12 @@
     <div class="row">
       <div class="choice">
         <h2>Automatic approval</h2>
-        <p>The app lets everyone in. You're linked as soon as you approve it on Feedline Labs</p>
+        <p>Joe's Shack lets everyone in. You're linked as soon as you approve it on Feedline Labs</p>
         <button data-mode="Automatic">Link my account</button>
       </div>
       <div class="choice">
         <h2>Manual approval</h2>
-        <p>The developer approves each user. You wait until they do; this page finishes on its own</p>
+        <p>Joe approves each user. You wait until he does; this page finishes on its own</p>
         <button data-mode="Manual">Link my account</button>
       </div>
     </div>
@@ -99,7 +106,7 @@
     </table>
     <div class="calls">
       <div><b>Repeater list</b><code id="call-list"></code><span class="when">loaded once per city</span></div>
-      <div><b>Live status</b><code id="call-live"></code><span class="when">every 20 s</span></div>
+      <div><b>On the air</b><code id="call-live"></code><span class="when">with the list, then every 20 s</span></div>
       <div><b>Who you are</b><code>GET /v1/me</code><span class="when">once, after linking</span></div>
     </div>
   </section>
@@ -131,7 +138,7 @@ async function refresh(message) {
 
   if (state.linked) {
     $('linked-as').textContent = state.userName ? `✓ Linked as ${state.userName}` : '✓ Linked';
-    $('linked-app').textContent = `with the ${state.mode.toLowerCase()} approval app`;
+    $('linked-app').textContent = `with Joe's Shack (${state.mode})`;
     show('linked');
     loadCity();
     if (!state.userName) setTimeout(() => refresh(), 5000); // a brand-new key can take up to 15 seconds
@@ -172,17 +179,17 @@ function poll(interval) {
         $('link-status').textContent = `Waiting for you to approve… (the code works for ${left} more min)`;
         return poll(interval);
       case 'waiting_for_approval':
-        $('link-status').textContent = 'You approved. Now the developer has to approve you. Once they do, this finishes on its own';
+        $('link-status').textContent = 'You approved. Now Joe has to approve you. Once he does, this finishes on its own';
         return poll(interval);
       case 'slow_down': return poll(interval + 5);
       case 'access_denied': return refresh('Not linked: you denied it, or your access to this app was ended');
-      case 'expired_token': return refresh('The code expired. If you were waiting for the developer, link again once they approve you');
+      case 'expired_token': return refresh('The code expired. If you were waiting for Joe, link again once he approves you');
       default: return refresh('Something went wrong. Start again');
     }
   }, interval * 1000);
 }
 
-// ---- linked: the list once, the live status every 20 seconds ----------------------------
+// ---- linked: the list and what's on the air at once, then only what's on the air -------
 
 // Each answer is { linked, data }; not linked any more means the user disconnected the app.
 async function call(url) {
@@ -191,43 +198,50 @@ async function call(url) {
   return body.data;
 }
 
+// A new city: one wait for both the list and the ids of the repeaters on the air.
 async function loadCity() {
   stopTimers();
-  const city = $('city').value;
   $('repeaters').innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
-  repeaters = await call('api/repeaters/' + city);
-  if (!repeaters) return;
+  const picked = $('city').value;
+  const city = await call('api/city/' + picked);
+  if (!city || picked !== $('city').value) return; // the visitor switched city meanwhile
+  repeaters = city.repeaters;
   const name = $('city').selectedOptions[0].textContent;
   $('call-list').textContent = `GET /v1/radio/full/repeaters-verbose/{lat}/{lon} · ${name}`;
-  $('call-live').textContent = `GET /v1/radio/full/active-repeaters/{lat}/{lon} · ${name}`;
-  live();
+  $('call-live').textContent = `GET /v1/radio/active-repeater-ids/{lat}/{lon} · ${name}`;
+  render(new Set(city.activeIds));
+  nextLive();
 }
 
+// Every 20 seconds: only the ids, never the list again.
 async function live() {
-  const active = await call('api/on-the-air/' + $('city').value);
-  if (!active) return;
-  const byId = new Map(active.map((a) => [a.id, a]));
-  render(byId);
+  const city = $('city').value;
+  const ids = await call('api/on-the-air/' + city);
+  if (!ids || city !== $('city').value) return; // the visitor switched city meanwhile
+  render(new Set(ids));
+  nextLive();
+}
 
+// One countdown at a time: stop any other before starting this one.
+function nextLive() {
+  stopTimers();
   let next = LIVE_EVERY;
   $('next').textContent = `next update in ${next} s`;
   tickTimer = setInterval(() => { $('next').textContent = `next update in ${--next} s`; }, 1000);
   liveTimer = setTimeout(() => { clearInterval(tickTimer); live(); }, LIVE_EVERY * 1000);
 }
 
-function render(byId) {
+function render(onAir) {
   if (!repeaters.length) {
     $('repeaters').innerHTML = '<tr><td colspan="8" class="muted">No repeaters within 25 miles</td></tr>';
     return;
   }
   // On the air first, then by distance.
-  const rows = [...repeaters].sort((a, b) => (byId.get(b.id)?.hasActiveRF ?? false) - (byId.get(a.id)?.hasActiveRF ?? false) || a.distanceMiles - b.distanceMiles);
+  const rows = [...repeaters].sort((a, b) => onAir.has(b.id) - onAir.has(a.id) || a.distanceMiles - b.distanceMiles);
   $('repeaters').innerHTML = rows.map((r) => {
-    const a = byId.get(r.id);
-    const status = a
-      ? [a.hasActiveRF && '<span class="st rf">On the air</span>', a.hasActiveNet && '<span class="st net">Net</span>', a.hasOnlineUsers && '<span class="st online">People online</span>'].filter(Boolean).join(' · ')
-      : `<span class="st idle">${heard(r.lastActiveUtc)}</span>`;
-    return `<tr class="${a?.hasActiveRF ? 'on' : ''}"><td><span class="dot ${a?.hasActiveRF ? 'rf' : ''}"></span></td>` +
+    const on = onAir.has(r.id);
+    const status = on ? '<span class="st rf">On the air</span>' : `<span class="st idle">${heard(r.lastActiveUtc)}</span>`;
+    return `<tr class="${on ? 'on' : ''}"><td><span class="dot ${on ? 'rf' : ''}"></span></td>` +
       `<td class="m"><b>${esc(r.callsign)}</b></td><td class="m">${r.outputFrequency?.toFixed(3) ?? ''}</td>` +
       `<td class="m">${r.offset == null ? '' : esc(r.offsetSign) + r.offset}</td><td class="m">${tone(r)}</td>` +
       `<td class="m">${r.distanceMiles.toFixed(1)}</td><td>${esc(r.nearestCity)}</td><td>${status}</td></tr>`;

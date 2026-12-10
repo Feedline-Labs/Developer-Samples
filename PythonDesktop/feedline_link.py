@@ -2,6 +2,7 @@
 with the user's own key. Plus where that key is kept: the system's secure store, through keyring."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import keyring
 import keyring.errors
@@ -22,6 +23,7 @@ class FeedlineLink:
         # One session for every call: it keeps the connection open, so only the first call pays
         # for the HTTPS handshake.
         self.http = requests.Session()
+        self.pool = ThreadPoolExecutor(max_workers=2)  # for the two calls of a new city, at once
 
     def start(self, mode):
         """POST /v1/link with the automatic or manual app (no key). None when Feedline doesn't
@@ -48,9 +50,18 @@ class FeedlineLink:
         """The repeaters within 25 miles of the city, nearest first. Changes slowly: load once."""
         return self._get(f"/radio/full/repeaters-verbose/{city['latitude']}/{city['longitude']}?rangeMiles=25&count=50", api_key)
 
-    def on_the_air(self, api_key, city):
-        """The repeaters active near the city right now. Live: poll every 20 seconds at most."""
-        return self._get(f"/radio/full/active-repeaters/{city['latitude']}/{city['longitude']}?rangeMiles=25&lookbackMinutes=5", api_key)
+    def active_ids(self, api_key, city):
+        """Just the ids of the repeaters on the air near the city right now: a few numbers, not
+        the list again. Live: poll every 20 seconds at most."""
+        return self._get(f"/radio/active-repeater-ids/{city['latitude']}/{city['longitude']}?rangeMiles=25&count=50&lookbackMinutes=5", api_key)
+
+    def new_city(self, api_key, city):
+        """A new city: the list and the active ids at the same time, so it's one wait, not two.
+        Returns (repeaters, active_ids), or None when the key no longer works."""
+        repeaters = self.pool.submit(self.repeaters, api_key, city)
+        active_ids = self.pool.submit(self.active_ids, api_key, city)
+        both = repeaters.result(), active_ids.result()
+        return both if None not in both else None
 
     def _get(self, path, api_key):
         """A call with the user's key. 401 = the user disconnected this app on Feedline Labs (or

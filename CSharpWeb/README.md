@@ -4,13 +4,15 @@ A small ASP.NET website where a visitor links their Feedline Labs account, then 
 repeaters around a city go live, called with **their own key**. It runs the whole flow against the live
 Feedline Labs Developer API.
 
+The sample is **Joe's Shack**, a pretend app standing in for yours. Rename it, restyle it, and keep the parts that link.
+
 ## Run it
 
 Open `FeedlineLinkWeb.csproj` in Visual Studio and press F5, or run `dotnet run` (needs the
 .NET 8 SDK). Your browser opens the sample at https://localhost:5081.
 
-It comes set up with Feedline Labs' own two sample apps, so it works straight away. With the
-manual one, you wait until Feedline Labs approves you.
+It comes set up with two apps on Feedline Labs, **Joe's Shack (Automatic)** and **Joe's Shack
+(Manual)**, so it works straight away. With the manual one, you wait until Feedline Labs approves you.
 
 Optional: change the `Cities` list in `linksample.json`. Visitors pick from it, and the first one
 shows first.
@@ -33,11 +35,13 @@ To see the developer side too (approving users, their usage), point the sample a
 2. The page shows the code and an **Approve on Feedline Labs** button, which opens
    next.feedlinelabs.com/link in a new tab with the code filled in. Signed in, you approve.
 3. Meanwhile the page asks this server every few seconds, and the server polls Feedline Labs
-   (`POST /v1/link/token`). With the manual app you'll see "the developer has to approve you"
+   (`POST /v1/link/token`). With the manual app you'll see "Joe has to approve you"
    until you approve yourself in the Developer License dialog.
-4. Once approved, the server gets your key, once. It asks who you are (`GET /v1/me`), loads the
-   repeaters around the city you pick (once per city) and updates their live status every 20
-   seconds, all with your key.
+4. Once approved, the server gets your key, once. It asks who you are (`GET /v1/me`). For
+   the city you pick it makes two calls at the same time: the repeater list
+   (`/v1/radio/full/repeaters-verbose`) and the ids of the ones on the air
+   (`/v1/radio/active-repeater-ids`). Then every 20 seconds it asks for the ids only, never the
+   list again. All with your key.
 
 Every answer the poll can give is handled: `authorization_pending`, `waiting_for_approval`,
 `slow_down`, `access_denied`, `expired_token` and `invalid_grant`. If you disconnect the app on
